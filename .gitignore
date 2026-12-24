@@ -3,9 +3,13 @@ Docs/knowledge_base/
 GEMINI.md
 
 # Environment variables
+secrets/**
 **/.env
 **/.env.*
 !**/.env.example
+# Encrypted production environment backup (manual sops workflow)
+!**/.sops.enc/.env.prod.enc
+.sops.enc/secrets/
 
 # Nestjs specific
 **/.pnpm-store
@@ -65,6 +69,7 @@ GEMINI.md
 
 # Local override files
 **/*.local
+backups/
 
 # macOS extended
 **/.AppleDouble

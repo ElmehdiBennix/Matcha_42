@@ -1,83 +1,77 @@
-# =====================================================================
-# name: docker-compose.prod.yml
-# description: this compose file is added into base for production env
-# =====================================================================
-
-x-common-args: &common-args
-  args:
-    BUILD_DATE: ${BUILD_DATE}
-    VERSION: ${VERSION}
-
-# x-common-env: &common-env
-#   envirement:
-#     mode=production
-
-# =====================================================================
+# Production stack. Images are built and published by .github/workflows/release.yml.
+# Deploy with VERSION=vX.Y.Z and --env-file /srv/matcha/.env.prod.
 services:
   proxy:
-    build:
-      <<: [*common-args]
-    image: matcha_proxy_image:${VERSION:-latest}-prod
-    env_file:
-      - ./services/proxy/.env.prod
-    networks:
-      - web_network
+    image: ghcr.io/elmehdibennix/matcha-proxy:${VERSION:?set VERSION}
     ports:
       - "80:80"
       - "443:443"
+    volumes:
+      - ${CERTS_DIR:-/srv/matcha/certs}:/etc/nginx/certs:ro
     depends_on:
       frontend:
         condition: service_healthy
       backend:
         condition: service_healthy
-    restart: always
+    networks:
+      - web
+    restart: unless-stopped
 
   frontend:
-    build:
-      <<: [*common-args]
-      target: production
-    image: matcha_frontend_image:${VERSION:-latest}-prod
-    env_file:
-      - ./services/frontend/.env.prod
+    image: ghcr.io/elmehdibennix/matcha-web:${VERSION:?set VERSION}
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     networks:
-    - web_network
-    depends_on:
-      backend:
-        condition: service_healthy
-    restart: always
+      - web
+    restart: unless-stopped
 
   backend:
-    build:
-      <<: [*common-args]
-      target: production
-    image: matcha_backend_image:${VERSION:-latest}-prod
+    image: ghcr.io/elmehdibennix/matcha-api:${VERSION:?set VERSION}
     env_file:
-      - ./services/backend/.env.prod
-    networks:
-      - web_network
-      - data_network
+      - ${APP_ENV_FILE:-/srv/matcha/.env.prod}
+    expose:
+      - "3000"
     depends_on:
       database:
         condition: service_healthy
-    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - web
+      - data
+    restart: unless-stopped
 
   database:
-    build:
-      <<: [*common-args]
-    image: matcha_database_image:${VERSION:-latest}-prod
-    env_file:
-      - ./services/database/.env.prod
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
-      - data_network
+      - data
     restart: always
 
-# ==========================================================
-# network definition for the prod env
-# ==========================================================
 networks:
-  web_network:
-    driver: bridge
-
-  data_network:
-    driver: bridge
+  web:
+  data:
     internal: true
+
+volumes:
+  db_data:

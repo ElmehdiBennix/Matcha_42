@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+cd "$REPO_ROOT"
+
+check_secret_scan() {
+  bash "$REPO_ROOT/scripts/git/check-secrets.sh"
+}
+
+check_secret_scan

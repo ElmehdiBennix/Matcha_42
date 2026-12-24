@@ -1,36 +1,45 @@
-The Coding Standards
+# Coding Standards
 
-ECHNICAL TIPS (Must Know / Must Do)
+## SQL geography
 
-    SQL Geography:
-    Since you might not be allowed to use PostGIS extensions (check subject), use the Haversine Formula inside your SQL query to calculate distance.
-    code SQL
+Since PostGIS is not allowed (check the subject), use the Haversine formula inside SQL to calculate distance:
 
-
--- Example snippet for your raw query
+```sql
 (6371 * acos(cos(radians($lat)) * cos(radians(latitude)) * cos(radians(longitude) - radians($lon)) + sin(radians($lat)) * sin(radians(latitude)))) AS distance
+```
 
+## Repository pattern
 
+Do not write SQL inside routes.
 
-The "Repository Pattern":
-Do not write SQL inside your Routes.
+- Bad: `app.get('/users', (req, res) => db.query('SELECT...'))`
+- Good: `app.get('/users', UserController.getAll)` → `UserModel.findAll()` → `DB.query()`
 
-    Bad: app.get('/users', (req, res) => db.query('SELECT...'))
+## Mobile-friendly layout
 
-    Good: app.get('/users', UserController.getAll) -> calls UserModel.findAll() -> calls DB.query().
-
-Handling "Mobile Friendly":
 The subject requires the layout to be acceptable on small screens.
 
-    Use CSS Grid or Flexbox.
+- Use CSS Grid or Flexbox.
+- Test with the Chrome DevTools "iPhone SE" preset.
+- Use a hamburger menu for the header.
 
-    In Chrome DevTools, constantly test with the "iPhone SE" preset.
+## No ORM
 
-    Hamburger menu for the header is practically mandatory.
+Joins are the main challenge. When fetching a user with their tags you get multiple rows (one per tag).
 
-Handling "No ORM":
-Your biggest pain point will be Joins. When you fetch a user and their tags, you will get multiple rows (one per tag).
+Use `array_agg` in PostgreSQL to collapse tags into one row:
 
-    Tip: Use array_agg in Postgres to collapse tags into a single row.
+```sql
+SELECT u.*, array_agg(t.tag_name) AS tags
+FROM users u
+JOIN user_tags ut ON ut.user_id = u.id
+JOIN tags t ON t.id = ut.tag_id
+GROUP BY u.id;
+```
 
-    SELECT u.*, array_agg(t.tag_name) as tags FROM users u JOIN ... GROUP BY u.id
+## Validation and errors
+
+- Validate every mutating request with Zod before reaching the database; return `400` on failure.
+- Use parameterized queries only (`$1`, `$2`, ...); never interpolate values into SQL strings.
+- Return generic errors in production; never expose stack traces to clients.
+- See `SECURITY.md` for authentication, upload, and disclosure requirements.
