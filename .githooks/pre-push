@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+zero_sha=0000000000000000000000000000000000000000
+
+while read -r _ local_sha remote_ref _; do
+  case "$remote_ref" in
+    refs/heads/master)
+      echo "Error: direct pushes to master are not allowed; open a pull request." >&2
+      exit 1
+      ;;
+    refs/tags/*)
+      continue
+      ;;
+  esac
+
+  if [ "$local_sha" = "$zero_sha" ]; then
+    continue
+  fi
+
+  case "$remote_ref" in
+    refs/heads/*)
+      branch=${remote_ref#refs/heads/}
+      bash "$REPO_ROOT/scripts/git/validate-branch.sh" "$branch"
+      ;;
+  esac
+done

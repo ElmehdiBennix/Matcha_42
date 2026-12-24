@@ -1,57 +1,66 @@
-# =====================================================================
-# name: docker-compose.yml
-# description: base docker-compose file defining services and volumes
-# =====================================================================
-
-x-common-labels: &common-labels
-  labels:
-    project.name: "Matcha"
-    project.description: "A dating application, built with modern web technologies."
-
+# Local development stack. Run with `make up` or `docker compose up --build`.
 services:
-  proxy:
-    <<: *common-labels
+  frontend:
     build:
-      context: ./services/proxy
-      dockerfile: Dockerfile
-    container_name: matcha_proxy
+      context: ./apps/web
+      target: development
+    environment:
+      API_PROXY_TARGET: http://backend:3000
     volumes:
-      - nginx_certs:/etc/nginx/certs
+      - ./apps/web:/app
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
 
-  frontend:
-    <<: *common-labels
-    build:
-      context: ./services/frontend
-      dockerfile: Dockerfile
-    container_name: matcha_frontend
-
   backend:
-    <<: *common-labels
     build:
-      context: ./services/backend
-      dockerfile: Dockerfile
-    container_name: matcha_backend
+      context: ./apps/api
+      target: development
+    env_file:
+      - ${APP_ENV_FILE:-.env}
+    volumes:
+      - ./apps/api:/app
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
 
   database:
-    <<: *common-labels
-    build:
-      context: ./services/database
-      dockerfile: Dockerfile
-    container_name: matcha_database
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - db_data:/var/lib/postgresql/data
+      - ./infra/postgresql/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
-# ==========================================================
-# volumes definition for the services
-# ==========================================================
 volumes:
-  nginx_certs:
-    <<: *common-labels
-    name: matcha_nginx_certs_volume
-    driver: local
-
   db_data:
-    <<: *common-labels
-    name: matcha_postgres_volume
-    driver: local

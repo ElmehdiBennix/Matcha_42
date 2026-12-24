@@ -1,157 +1,72 @@
-# ======================================================================================
-# GENERAL CONFIGURATION
-# ======================================================================================
-
-RED     := \033[0;31m
-GREEN   := \033[0;32m
-YELLOW  := \033[1;33m
-BLUE    := \033[0;34m
-NC      := \033[0m
-### END COLOR CONFIG
-
-# ======================================================================================
-# docker compose configuration
-# ======================================================================================
+SHELL := /bin/bash
 
 COMPOSE_PROJECT := matcha_42
+COMPOSE_DEV := docker compose -f docker-compose.yml -p $(COMPOSE_PROJECT)
+SERVICE ?=
 
-COMPOSE_BASE := docker-compose.yml
-COMPOSE_DEV  := docker-compose.override.yml
-COMPOSE_PROD := docker-compose.prod.yml
-
-COMPOSE_ENV := versioning.env
-
-# ======================================================================================
-# ENVIRONMENT SELECTION
-# Usage: make <target> env=prod
-# ======================================================================================
 .DEFAULT_GOAL := help
 
-ifeq ($(env),prod)
-    COMPOSE_FILE := $(COMPOSE_PROD)
-    MODE_MSG     := "🚨 PRODUCTION MODE"
-else
-    COMPOSE_FILE := $(COMPOSE_DEV)
-    MODE_MSG     := "🛠️  DEVELOPMENT MODE"
-endif
+.PHONY: help bootstrap hooks verify install up dev down stop restart logs ps build config clean fclean re secrets-encrypt secrets-decrypt secrets-update-keys
 
-# Alert user of mode on every run
-$(info Current Environment: $(MODE_MSG) [File: $(COMPOSE_FILE)])
+help: ## Show available targets
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-COMPOSE := docker compose -f "$(COMPOSE_BASE)" -f "$(COMPOSE_FILE)" -p "$(COMPOSE_PROJECT)" --env-file "$(COMPOSE_ENV)"
+bootstrap: ## Create .env from example and enable Git hooks
+	@bash scripts/bootstrap.sh
 
-# ======================================================================================
-# HELP & GENERAL USAGE
-# ======================================================================================
+hooks: ## Enable versioned Git hooks in .githooks/
+	@bash scripts/install-hooks.sh
 
-help:
-	@echo -e "$(BLUE)Chatlilo Makefile Utility$(NC)"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+verify: ## Run full local verification (same checks as CI)
+	@bash scripts/verify.sh
 
-compose:
-	@$(COMPOSE) $(filter-out $@,$(MAKECMDGOALS))
+install: ## Install app dependencies from lockfiles
+	@pnpm --dir apps/api install --frozen-lockfile
+	@pnpm --dir apps/web install --frozen-lockfile
 
-# ======================================================================================
+up: ## Build and start the development stack in the background
+	@$(COMPOSE_DEV) up -d --build --remove-orphans
+	@echo "Development stack is running on http://localhost:5173"
 
-all: up ## Start the stack (alias for up)
+dev: ## Build and start the development stack attached to logs
+	@$(COMPOSE_DEV) up --build --remove-orphans
 
-clean: ## remove volumes and down services
-	@echo -e "$(YELLOW)Powering Down ... Removing volumes$(NC)"
-	@$(COMPOSE) down -v --remove-orphans
+down: ## Stop the development stack
+	@$(COMPOSE_DEV) down --remove-orphans
 
-fclean: ## Stop services, remove volumes and orphan containers and images
-	@echo -e "$(RED)Deep cleaning environment...$(NC)"
-	@$(COMPOSE) down -v --rmi all --remove-orphans
-	@echo -e "$(GREEN)Environment cleaned up.$(NC)"
+stop: ## Stop running development containers without removing them
+	@$(COMPOSE_DEV) stop
 
-re: clean up ## Rebuild and restart from scratch
+restart: ## Restart development services
+	@$(COMPOSE_DEV) restart
 
-# ======================================================================================
-# CORE STACK MANAGEMENT
-# ======================================================================================
+logs: ## Follow logs (optionally: make logs SERVICE=backend)
+	@$(COMPOSE_DEV) logs -f --tail=100 $(SERVICE)
 
-up: down ## Start all services in attached mode
-	@echo -e "$(GREEN)Igniting services ... All systems GO!$(NC)"
-	@$(COMPOSE) up --build -d --remove-orphans
-	@echo -e "$(GREEN)Services are now running in detached mode.$(NC)"
-	@$(MAKE) logs
+ps: ## List development containers
+	@$(COMPOSE_DEV) ps
 
-down: ## Stop and remove all services and networks defined in the compose file
-	@echo -e "$(RED)Shutting down services ... Powering down.$(NC)"
-	@$(COMPOSE) down --remove-orphans
+build: ## Build development images (optionally: make build SERVICE=backend)
+	@$(COMPOSE_DEV) build $(SERVICE)
 
-start: ## Start all stopped services
-	@echo -e "$(GREEN)Starting services...$(NC)"
-	@$(COMPOSE) up -d --remove-orphans
+config: ## Validate development and production Compose configuration
+	@VERSION=0.0.0 APP_ENV_FILE=./.env.example docker compose --env-file .env.example -f docker-compose.yml config -q
+	@VERSION=0.0.0 APP_ENV_FILE=./.env.example docker compose --env-file .env.example -f docker-compose.prod.yml config -q
+	@echo "Compose configuration is valid."
 
-stop: ## Stop all services without removing them
-	@echo -e "$(YELLOW)Stopping services...$(NC)"
-	@$(COMPOSE) stop
+clean: ## Stop the stack and remove its volumes
+	@$(COMPOSE_DEV) down -v --remove-orphans
 
-restart: ## Restart all services
-	@echo -e "$(YELLOW)Rebooting services...$(NC)"
-	@$(COMPOSE) restart
+fclean: clean ## Remove volumes and locally built development images
+	@$(COMPOSE_DEV) down -v --rmi local --remove-orphans
 
-# ======================================================================================
-# BUILDING IMAGES
-# ======================================================================================
+re: clean up ## Recreate the development stack from scratch
 
-build: ## Build images for specified service (make build service=web) or all
-	@echo -e "$(BLUE)Building images...$(NC)"
-	@$(COMPOSE) build $(service)
+secrets-encrypt: ## Encrypt dev .env to .sops.enc/.env.enc (never for production)
+	@bash scripts/sops.sh encrypt
 
-no-cache: ## Force rebuild images without cache
-	@echo -e "$(YELLOW)Rebuilding without cache...$(NC)"
-	@$(COMPOSE) build --no-cache $(service)
+secrets-decrypt: ## Decrypt .sops.enc/.env.enc to dev .env (requires age key)
+	@bash scripts/sops.sh decrypt
 
-# ======================================================================================
-# INFORMATION & DEBUGGING
-# ======================================================================================
-
-ps: ## List all running containers
-	@$(COMPOSE) ps
-
-logs: ## Follow logs for specified service (make logs service=core) or all
-	@echo -e "$(BLUE)Tapping into log stream...$(NC)"
-	@$(COMPOSE) logs -f --tail="100" $(service)
-
-ssh: ## Shell into a container (make ssh service=core)
-	@if [ -z "$(service)" ]; then \
-		echo -e "$(RED)Error: Service name required. Usage: make ssh service=<service_name>$(NC)"; \
-		exit 1; \
-	fi
-	@echo -e "$(GREEN)Connecting to $(service)...$(NC)"
-	@$(COMPOSE) exec $(service) /bin/sh || $(COMPOSE) exec $(service) /bin/bash
-
-it: ssh ## Alias for ssh
-
-# ======================================================================================
-# SECRETS MANAGEMENT (SOPS)
-# ======================================================================================
-encrypt: ## Encrypt local .env files to secrets/
-	@echo -e "$(BLUE)Encrypting ...$(NC)"
-
-	@echo -e "$(GREEN)Encryption complete.$(NC)"
-
-decrypt: ## Decrypt secrets/ files to local .env locations
-	@echo -e "$(BLUE)Decrypting ...$(NC)"
-
-	@echo -e "$(GREEN)Decryption complete.$(NC)"
-
-update-keys: ## Update SOPS encryption keys (rotate) for files in secrets/
-	@echo -e "$(BLUE)Updating keys ...$(NC)"
-
-	@echo -e "$(GREEN)Keys updated.$(NC)"
-
-# ======================================================================================
-# COMMIT MANAGEMENT
-# ======================================================================================
-
-commit: encrypt ## Stage all changes and commit using the safe commit script
-	@./scripts/safe-commit.sh
-
-safe-commit: commit ## Alias for commit
-
-# ======================================================================================
-
-.PHONY: help all clean fclean re up down start restart stop logs build no-cache list inspect ssh exec migrate-show migrate-generate migrate-run migrate-revert encrypt decrypt update-keys commit safe-commit
+secrets-update-keys: ## Re-encrypt .sops.enc/.env.enc for the current age recipient
+	@bash scripts/sops.sh update-keys
