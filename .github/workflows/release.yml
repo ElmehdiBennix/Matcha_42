@@ -44,9 +44,6 @@ jobs:
           - name: web
             context: apps/web
             image: ghcr.io/elmehdibennix/matcha-web
-          - name: proxy
-            context: infra/nginx
-            image: ghcr.io/elmehdibennix/matcha-proxy
     steps:
       - uses: actions/checkout@v4
       - name: Set build metadata
@@ -72,7 +69,6 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.docker_meta.outputs.tags }}
-          labels: ${{ steps.docker_meta.outputs.labels }}
           build-args: |
             VERSION=${{ github.ref_name }}
             REVISION=${{ github.sha }}

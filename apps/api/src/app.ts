@@ -11,7 +11,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions = {}): express.Express {
   const version = options.version ?? process.env.APP_VERSION ?? "dev";
   const revision = options.revision ?? process.env.APP_REVISION ?? "unknown";
-  const corsOrigin = options.corsOrigin ?? process.env.CORS_ORIGIN ?? "http://localhost:8080";
+  const corsOrigin = options.corsOrigin ?? process.env.CORS_ORIGIN ?? "http://localhost:5173";
 
   const app = express();
   app.disable("x-powered-by");
@@ -23,7 +23,6 @@ export function createApp(options: AppOptions = {}): express.Express {
     res.json({ status: "ok", version, revision });
   };
 
-  app.get("/health", health);
   app.get("/api/health", health);
 
   app.use((_req: Request, res: Response) => {

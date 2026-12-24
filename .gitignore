@@ -7,9 +7,9 @@ secrets/**
 **/.env
 **/.env.*
 !**/.env.example
-# Encrypted production environment backup (manual sops workflow)
-!**/.sops.enc/.env.prod.enc
-.sops.enc/secrets/
+# Encrypted development environment (manual sops workflow; never for production)
+.sops.enc/*
+!.sops.enc/.env.enc
 
 # Nestjs specific
 **/.pnpm-store

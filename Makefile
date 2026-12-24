@@ -6,7 +6,7 @@ SERVICE ?=
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap hooks verify verify-fast install up dev down stop restart logs ps build config clean fclean re secrets-encrypt secrets-decrypt secrets-update-keys
+.PHONY: help bootstrap hooks verify install up dev down stop restart logs ps build config clean fclean re secrets-encrypt secrets-decrypt secrets-update-keys
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -20,16 +20,13 @@ hooks: ## Enable versioned Git hooks in .githooks/
 verify: ## Run full local verification (same checks as CI)
 	@bash scripts/verify.sh
 
-verify-fast: ## Run fast local verification (API typecheck + tests)
-	@bash scripts/verify.sh --fast
-
 install: ## Install app dependencies from lockfiles
 	@pnpm --dir apps/api install --frozen-lockfile
 	@pnpm --dir apps/web install --frozen-lockfile
 
 up: ## Build and start the development stack in the background
 	@$(COMPOSE_DEV) up -d --build --remove-orphans
-	@echo "Development stack is running on http://localhost:8080"
+	@echo "Development stack is running on http://localhost:5173"
 
 dev: ## Build and start the development stack attached to logs
 	@$(COMPOSE_DEV) up --build --remove-orphans
@@ -65,11 +62,11 @@ fclean: clean ## Remove volumes and locally built development images
 
 re: clean up ## Recreate the development stack from scratch
 
-secrets-encrypt: ## Encrypt .env.prod to .sops.enc/.env.prod.enc (manual backup only)
+secrets-encrypt: ## Encrypt dev .env to .sops.enc/.env.enc (never for production)
 	@bash scripts/sops.sh encrypt
 
-secrets-decrypt: ## Decrypt .sops.enc/.env.prod.enc to .env.prod (requires age key)
+secrets-decrypt: ## Decrypt .sops.enc/.env.enc to dev .env (requires age key)
 	@bash scripts/sops.sh decrypt
 
-secrets-update-keys: ## Re-encrypt .sops.enc/.env.prod.enc for the current age recipient
+secrets-update-keys: ## Re-encrypt .sops.enc/.env.enc for the current age recipient
 	@bash scripts/sops.sh update-keys

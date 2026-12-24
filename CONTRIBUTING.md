@@ -13,10 +13,13 @@ make verify       # runs checks equivalent to CI
 
 Development endpoints:
 
-- Proxy: `http://localhost:8080` (HTTPS on `https://localhost:4433`, self-signed)
 - Frontend dev server: `http://localhost:5173`
 - API: `http://localhost:3000`
 - PostgreSQL: `localhost:5432`
+
+Development ports bind to loopback only. Production serves the SPA, TLS, and `/api` through the Nginx edge in the `web` image (`apps/web/nginx.conf`).
+
+Optional dev-env encryption: `make secrets-encrypt` encrypts `.env` to `.sops.enc/.env.enc` (requires sops and an age key); `make secrets-decrypt` restores `.env` only if it does not exist. Production secrets are server-side and use a real secret manager or orchestrator secrets, never this sops flow.
 
 ## Contribution flow
 
@@ -32,6 +35,6 @@ Version tags (`vMAJOR.MINOR.PATCH`) are created by maintainers on `master` after
 
 - Do not add ORM, unparameterized SQL, or SQL in route handlers.
 - Add tests with fixes/behavior changes; no placeholder tests.
-- Never commit `.env*` (except `.env.example`), `secrets/**`, or decrypted sops files.
+- Only `.env.example` and the encrypted dev file `.sops.enc/.env.enc` are allowed in Git; never commit decrypted `.env*`, `.env.prod`, `secrets/**`, or sops output.
 - Report exact verification commands in the PR; see the PR template.
 - Use the documented Make/pnpm targets rather than inventing build commands.

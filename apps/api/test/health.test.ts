@@ -9,12 +9,6 @@ describe("API", () => {
     corsOrigin: "http://localhost:5173",
   });
 
-  it("serves health metadata", async () => {
-    const response = await request(app).get("/health").expect(200);
-
-    expect(response.body).toEqual({ status: "ok", version: "test", revision: "abc1234" });
-  });
-
   it("serves health metadata under /api/health", async () => {
     const response = await request(app).get("/api/health").expect(200);
 

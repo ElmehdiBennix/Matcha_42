@@ -95,11 +95,10 @@ jobs:
             sudo apt-get install -y shellcheck
           fi
           shellcheck scripts/bootstrap.sh scripts/sops.sh scripts/install-hooks.sh scripts/verify.sh scripts/git/*.sh .githooks/*
-          shellcheck -s sh infra/nginx/dev-certs.sh
       - name: Bash syntax
         run: |
           bash -n scripts/bootstrap.sh scripts/sops.sh scripts/install-hooks.sh scripts/verify.sh \
-            scripts/git/*.sh .githooks/* infra/nginx/dev-certs.sh
+            scripts/git/*.sh .githooks/*
       - name: Validate Compose configuration
         run: |
           docker compose --env-file .env.example -f docker-compose.yml config -q
@@ -121,11 +120,3 @@ jobs:
           push: false
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
-      - name: Build proxy production image
-        uses: docker/build-push-action@v6
-        with:
-          context: infra/nginx
-          target: production
-          push: false
-          cache-from: type=gha,scope=proxy
-          cache-to: type=gha,mode=max,scope=proxy

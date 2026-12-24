@@ -42,7 +42,7 @@ push branch ──► open PR to master
                   │
                   ▼
             Release workflow builds/pushes GHCR images
-            (ghcr.io/elmehdibennix/matcha-{api,web,proxy}:vX.Y.Z)
+            (ghcr.io/elmehdibennix/matcha-{api,web}:vX.Y.Z)
                   │
                   ▼
             deploy to /srv/matcha using the exact image tag
@@ -56,13 +56,13 @@ push branch ──► open PR to master
 
 1. **Local**
    - `make bootstrap` sets up `.env`, dependencies, and Git hooks in `.githooks/`.
-   - Git hooks: `pre-commit` scans staged files for secrets, `commit-msg` validates the commit subject, `pre-push` validates the branch name and runs fast API checks.
+   - Git hooks: `pre-commit` scans staged files for secrets, `commit-msg` validates the commit subject, `pre-push` validates pushed branch names only (release tags are validated by the release workflow).
    - `make verify` runs the full local gate: ShellCheck (when installed), bash syntax, API/web typecheck/lint/test/build, and dev/prod Compose config validation.
 2. **Pull request**
    - `policy` validates the branch name and PR title.
    - `secrets` runs gitleaks.
    - `api` and `web` install from frozen lockfiles and run typecheck, lint, tests, and production builds.
-   - `infra` runs ShellCheck/bash syntax, validates both Compose files, and builds production Docker targets for API, web, and proxy.
+   - `infra` runs ShellCheck/bash syntax, validates both Compose files, and builds production Docker targets for API and web.
    - All five jobs are required checks. Squash merge only.
 3. **Merge to `master`**
    - CI runs again on the merged commit. `master` stays deployable.

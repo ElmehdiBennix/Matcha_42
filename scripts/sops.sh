@@ -5,8 +5,8 @@ REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cd "$REPO_ROOT"
 
 ENC_DIR="./.sops.enc"
-ENV_FILE="./.env.prod"
-ENC_FILE="$ENC_DIR/.env.prod.enc"
+ENV_FILE="./.env"
+ENC_FILE="$ENC_DIR/.env.enc"
 
 usage() {
   echo "Usage: $0 {encrypt|decrypt|update-keys}" >&2

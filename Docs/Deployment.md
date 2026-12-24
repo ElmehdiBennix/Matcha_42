@@ -8,14 +8,14 @@ Production runs the Compose stack on a server using prebuilt images from GHCR (`
 /srv/matcha/
   docker-compose.prod.yml
   .env.prod                 # mode 600, never committed
-  certs/                    # fullchain.pem, privkey.pem (bind-mounted into nginx)
+  certs/                    # fullchain.pem, privkey.pem (bind-mounted into the web Nginx edge)
   backups/                  # database dumps before deployments
 ```
 
 - Deploy user must be able to run `docker compose`; protect SSH access and the Docker socket.
 - TLS certificates must exist on the server at `/srv/matcha/certs/fullchain.pem` and `/srv/matcha/certs/privkey.pem` before nginx starts (override `CERTS_DIR` if stored elsewhere).
 - Do not place `.env.prod` in Git or pass secrets on command lines that are logged.
-- Optional backup: encrypt `.env.prod` manually with `make secrets-encrypt` (sops + age) and store `.sops.enc/.env.prod.enc`; keep the age private key offline/on the server only. Never put the age key in GitHub Actions.
+- Development env only: `make secrets-encrypt` encrypts local `.env` to `.sops.enc/.env.enc` (see [CONTRIBUTING.md](../CONTRIBUTING.md)). Production `.env.prod` is never encrypted into this repository.
 
 ## Release
 
@@ -27,7 +27,7 @@ git tag -a v0.1.0 -m "chore(release): v0.1.0"
 git push origin v0.1.0
 ```
 
-3. `.github/workflows/release.yml` verifies the tag is semver on `master`, builds `ghcr.io/elmehdibennix/matcha-{api,web,proxy}` for `linux/amd64`, and pushes immutable tags `v0.1.0` and `sha-<short>`. Production never deploys `latest`.
+3. `.github/workflows/release.yml` verifies the tag is semver on `master`, builds `ghcr.io/elmehdibennix/matcha-{api,web}` for `linux/amd64`, and pushes immutable tags `v0.1.0` and `sha-<short>`. Production never deploys `latest`.
 
 ## Manual deploy (until the deploy workflow is added)
 
@@ -61,5 +61,6 @@ Re-run the deploy commands with the previous `VERSION` tag after confirming the 
 ## Secrets
 
 - Application secrets: `/srv/matcha/.env.prod` (mode 600), referenced by `docker-compose.prod.yml` and Compose interpolation.
+- Move production secrets to Docker/Compose secrets or an orchestrator secret manager when deployment is automated. Sops/age is kept for the development `.env` only and must not be used for `.env.prod`.
 - Deploy credentials (when the workflow is added): GitHub Environment `production` secrets for host/user/SSH key and required reviewer protection.
 - CI never receives application secrets.

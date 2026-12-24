@@ -4,7 +4,7 @@
 
 ## Source of truth (in order)
 
-1. `subject/en.subject.pdf` / `subject/en.subject.md` — mandatory project requirements.
+1. `subject/en.subject.pdf` — mandatory project requirements.
 2. `SECURITY.md` — mandatory security rules.
 3. `Docs/Conventions.md` — coding patterns (repository layer, raw SQL, Haversine, etc.).
 4. `AGENTS.md` — operational commands and agent rules (this file).
@@ -15,8 +15,7 @@ If documents conflict, flag the conflict instead of silently choosing.
 ## Layout
 
 - `apps/api` — Express API; ESM TypeScript, strict mode, path aliases `@core/* @modules/* @shared/* @config/* @db/*`.
-- `apps/web` — React + Vite + TypeScript SPA.
-- `infra/nginx` — reverse proxy (dev and production configs).
+- `apps/web` — React + Vite + TypeScript SPA; production Nginx edge config in `apps/web/nginx.conf`.
 - `infra/postgresql/init.sql` — fresh-volume bootstrap only; real schema changes belong in migrations.
 - `scripts/` — shared local/CI automation; `.githooks/` — versioned Git hooks.
 - `Docs/` — architecture, conventions, delivery workflow, deployment runbook.
@@ -31,7 +30,7 @@ Run from the repository root unless noted:
 - `make up` / `make dev` / `make down` / `make logs SERVICE=backend` — development stack.
 - `make install` — install API and web dependencies from lockfiles.
 - `pnpm --dir apps/api <script>` and `pnpm --dir apps/web <script>` — `dev`, `build`, `typecheck`, `test`, `lint`, `format`.
-- `make secrets-encrypt` / `make secrets-decrypt` / `make secrets-update-keys` — manual sops/age backup of `.env.prod` only.
+- `make secrets-encrypt` / `make secrets-decrypt` / `make secrets-update-keys` — manual sops/age workflow for the development `.env` only; never for production.
 - Production deployment uses `docker-compose.prod.yml` with `VERSION=vX.Y.Z` and `/srv/matcha/.env.prod`; see `Docs/Deployment.md`.
 
 ## Non-negotiable rules
@@ -50,10 +49,10 @@ See `Docs/Workflow.md` for the end-to-end branch → PR → CI → release → p
 
 ### Secrets
 
-- Never commit `.env`, `.env.*` (except `.env.example`), `secrets/**`, decrypted sops files, keys, or tokens.
-- `.env` is local development only; `.env.prod` lives on the server with mode 600. CI never receives application secrets.
+- Never commit decrypted `.env` files, `.env.prod`, `secrets/**`, keys, or tokens. Only `.env.example` and the encrypted dev file `.sops.enc/.env.enc` belong in Git.
+- `.env` is local development only; `.env.prod` lives on the server with mode 600. Production secrets must move to an orchestrator/secret manager when deployment is automated. CI never receives application secrets.
 - Do not print secret values in logs, diffs, commits, or issue text.
-- `.sops.enc/` is encrypted backup only; sops runs manually, never from commit hooks.
+- Sops runs manually for the development `.env` only, never from commit hooks; age private keys stay outside Git.
 
 ### Code and security
 
@@ -80,6 +79,6 @@ See `Docs/Workflow.md` for the end-to-end branch → PR → CI → release → p
 - Branch and commit/PR title follow the conventions.
 - Relevant tests added/updated and passing; typecheck, lint, build pass.
 - `make verify` passes (or the exact failing commands are reported).
-- Compose/dev stack still starts and `/health` responds when affected.
+- Compose/dev stack still starts and `/api/health` responds when affected.
 - No secrets staged; `git diff` contains only intended changes.
 - Report the exact commands actually run and their results; never claim verification that was not executed.

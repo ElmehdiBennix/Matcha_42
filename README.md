@@ -13,7 +13,8 @@ Because love, too, can be industrialized.
 | Styling | Tailwind CSS (planned) | Responsive UI |
 | Realtime | Socket.io (planned) | Chat and notifications |
 | Validation | Zod | Request/environment schema validation |
-| Ops | Docker Compose, Nginx, sops/age, Make | Reproducible local and production workflow |
+| Ops | Docker Compose, Nginx, Make | Reproducible local and production workflow |
+| Dev secrets | sops/age (`.env` only) | Optional encrypted development env; production uses server/orchestrator secrets |
 
 ## Quick start
 
@@ -25,7 +26,7 @@ make verify       # run the same checks as CI
 make down         # stop the stack
 ```
 
-Endpoints: proxy `http://localhost:8080` (HTTPS `https://localhost:4433`), frontend `http://localhost:5173`, API `http://localhost:3000`.
+Endpoints: frontend `http://localhost:5173`, API `http://localhost:3000`, PostgreSQL `localhost:5432`. Development ports bind to loopback only.
 
 ## Documentation
 
